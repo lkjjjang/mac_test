@@ -1,0 +1,25 @@
+STRNCPY(OUTPUT->d       , isBool ? "Y","N"        ); // 주석
+STRNCPY(OUTPUT->d       , context->dd             ); // 주석
+STRNCPY(OUTPUT->aaa     , context->dd             ); // 주석
+STRNCPY(OUTPUT->ccccccc , context->dd             ); // 주석
+STRNCPY(OUTPUT->ee      , context->dd             ); // 주석
+        OUTPUT->int     = context->int             ; // 주석
+STRNCPY(OUTPUT->ee      , context->outtax0200.int ); // 주석
+
+
+STRNCPY(OUTPUT->d       , isBool ? "Y","N"       ); // 주석
+STRNCPY(OUTPUT->d       , context->dd            ); // 주석
+STRNCPY(OUTPUT->aaa     , context->dd            ); // 주석
+STRNCPY(OUTPUT->ccccccc , context->dd            ); // 주석
+STRNCPY(OUTPUT->ee      , context->dd            ); // 주석
+        OUTPUT->int     = context->int            ; // 주석
+STRNCPY(OUTPUT->ee      , context->outtax0200.int); // 주석
+
+
+STRNCPY( OUTPUT->d       , isBool ? "Y","N"        ) ; // 주석
+STRNCPY( OUTPUT->d       , context->dd             ) ; // 주석
+STRNCPY( OUTPUT->aaa     , context->dd             ) ; // 주석
+STRNCPY( OUTPUT->ccccccc , context->dd             ) ; // 주석
+STRNCPY( OUTPUT->ee      , context->dd             ) ; // 주석
+         OUTPUT->int     = context->int              ; // 주석
+STRNCPY( OUTPUT->ee      , context->outtax0200.int ) ; // 주석

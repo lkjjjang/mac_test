@@ -1,0 +1,17 @@
+# Mac
+.DS_Store
+
+# 로그
+*.log
+
+# 환경파일
+.env
+
+# Node (혹시 쓸 수도 있으니까)
+node_modules/
+
+# VSCode
+.vscode/
+
+# 기타
+*.tmp

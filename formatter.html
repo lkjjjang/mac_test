@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <title>코드 포매터</title>
+</head>
+
+<body>
+  <h3>코드 포매터</h3>
+  <p>스타일 예시:</p>
+  <textarea id="styleInput" rows="2" cols="80" oninput="learnStyle()"
+    placeholder="예시) STRNCPY(OUTPUT->cc, context->cc); // 주석"></textarea>
+  <br><br>
+  <table>
+    <tr>
+      <td>입력 코드<br><textarea id="inputCode" rows="20" cols="60" placeholder="코드 붙여넣기..."></textarea></td>
+      <td>&nbsp;&nbsp;</td>
+      <td>출력 코드<br><textarea id="outputCode" rows="20" cols="60" readonly></textarea></td>
+    </tr>
+  </table>
+  <br>
+  <button onclick="runFormat()">포맷팅 실행 (Ctrl+Shift+F)</button>
+  &nbsp;
+  <button onclick="copyOut()">복사 (Ctrl+Shift+C)</button>
+  &nbsp;
+  <span id="status"></span>
+
+  <script>
+    // 스타일 규칙 (기본값 포함)
+    var S = {
+      openPad  : ''   , // ( 뒤 공백
+      closePad : ''   , // ) 앞 공백 (param2 뒤)
+      closeSemi: ''   , // ) 와 ; 사이
+      commaPre : ''   , // , 앞 공백
+      commaPost: ' '  , // , 뒤 공백
+      assign   : ' = ',
+      arrow    : '->' ,
+      cmtPre   : 1.   , // // 앞 공백 수
+      cmtPost  : 1      // // 뒤 공백 수
+    };
+
+    function learnStyle() {
+      var src = document.getElementById('styleInput').value.trim();
+      if (!src) return;
+
+      // ( 뒤 공백
+      var m = src.match(/\((.)/);
+      if (m) S.openPad = m[1] === ' ' ? ' ' : '';
+
+      // , 앞뒤 공백
+      m = src.match(/(.),(.)/);
+      if (m) {
+        S.commaPre = m[1] === ' ' ? ' ' : '';
+        S.commaPost = m[2] === ' ' ? ' ' : '';
+      }
+
+      // ) 와 ; 사이 (closeSemi)
+      // 예: ') ;' → closeSemi = ' ', ');' → closeSemi = ''
+      m = src.match(/\)([\s]*);/);
+      if (m) S.closeSemi = m[1];
+
+      // closePad: param2와 ) 사이 공백
+      // ) 바로 앞 문자가 공백이고 그게 closeSemi가 아닌 경우
+      // 방식: , 이후 ) 이전 텍스트에서 ) 바로 앞 공백 확인
+      var commaIdx = src.indexOf(',');
+      var closeIdx = src.lastIndexOf(')');
+      if (commaIdx !== -1 && closeIdx !== -1) {
+        var between = src.slice(commaIdx + 1, closeIdx); // param2 부분
+        S.closePad = between.slice(-1) === ' ' ? ' ' : '';
+      } else {
+        S.closePad = '';
+      }
+
+      // -> 스타일
+      S.arrow = / -> /.test(src) ? ' -> ' : '->';
+
+      // = 스타일: 예시에 대입문이 없으면 기본값 ' = '
+      if (/[^=!<>]=[^=]/.test(src)) {
+        S.assign = /[^=!<>] = [^=]/.test(src) ? ' = ' : '=';
+      } else {
+        S.assign = ' = '; // 기본값
+      }
+
+      // 주석 앞뒤 공백
+      m = src.match(/\S(\s*)\/\//);
+      if (m) S.cmtPre = m[1].length;
+      m = src.match(/\/\/(\s*)\S/);
+      if (m) S.cmtPost = m[1].length;
+    }
+
+    function pad(n) {
+      var s = '';
+      for (var i = 0; i < n; i++) s += ' ';
+      return s;
+    }
+
+    // 주석 분리
+    function splitComment(line) {
+      var idx = line.indexOf('//');
+      if (idx === -1) return { code: line.replace(/\s+$/, ''), cmt: '' };
+      return { code: line.slice(0, idx).replace(/\s+$/, ''), cmt: line.slice(idx) };
+    }
+
+    // 라인 파싱
+    // 함수줄 → { type:'func', name, p1, p2 }
+    // 대입줄 → { type:'assign', lhs, rhs, semi }
+    // 기타   → { type:'raw', code }
+    function parseLine(raw) {
+      // 연속공백 1칸으로
+      var code = raw.replace(/[ \t]+/g, ' ').trim();
+
+      // 함수줄: 첫 ( 를 기준으로
+      var pi = code.indexOf('(');
+      if (pi !== -1) {
+        var name = code.slice(0, pi);           // 'STRNCPY'
+        var body = code.slice(pi + 1);          // 'param1, param2) ;'
+
+        // depth 0에서 첫 번째 콤마
+        var depth = 0, ci = -1;
+        for (var i = 0; i < body.length; i++) {
+          if (body[i] === '(') depth++;
+          else if (body[i] === ')') { if (depth === 0) break; depth--; }
+          else if (body[i] === ',' && depth === 0) { ci = i; break; }
+        }
+
+        // depth 0에서 첫 번째 )
+        depth = 0;
+        var qi = -1;
+        for (var i = 0; i < body.length; i++) {
+          if (body[i] === '(') depth++;
+          else if (body[i] === ')') {
+            if (depth === 0) { qi = i; break; }
+            depth--;
+          }
+        }
+
+        if (ci !== -1 && qi !== -1) {
+          var p1 = body.slice(0, ci).trim();
+          var p2 = body.slice(ci + 1, qi).trim();
+          return { type: 'func', name: name, p1: p1, p2: p2 };
+        }
+      }
+
+      // 대입줄: = 기준 (== != <= >= 제외)
+      for (var i = 1; i < code.length - 1; i++) {
+        if (code[i] === '=' && '=!<>'.indexOf(code[i - 1]) === -1 && code[i + 1] !== '=') {
+          var lhs = code.slice(0, i).trim();
+          var rest = code.slice(i + 1).trim();
+          var semi = rest.slice(-1) === ';';
+          var rhs = semi ? rest.slice(0, -1).trim() : rest;
+          return { type: 'assign', lhs: lhs, rhs: rhs, semi: semi };
+        }
+      }
+
+      return { type: 'raw', code: code };
+    }
+
+    // 그룹 조합: 열 맞춤 후 각 g.code 세팅
+    function buildGroup(group) {
+      var parsed = group.filter(function (g) { return !g.empty && g.p.type !== 'raw'; });
+      if (parsed.length === 0) return;
+
+      // 함수줄 prefix 길이: name + '(' + openPad
+      var funcLines = parsed.filter(function (g) { return g.p.type === 'func'; });
+      var assignLines = parsed.filter(function (g) { return g.p.type === 'assign'; });
+      var prefixLen = funcLines.length > 0
+        ? funcLines[0].p.name.length + 1 + S.openPad.length
+        : 0;
+
+      // 함수줄 구분자: commaPre + ',' + commaPost
+      // 대입줄 구분자: assign (예: ' = ')
+      var funcSep = S.commaPre + ',' + S.commaPost;
+      var assignSep = S.assign;
+
+      // suffix:
+      // 함수줄: closePad + ')' + closeSemi + ';'
+      // 대입줄: ';'
+      var funcSuffix = S.closePad + ')' + S.closeSemi + ';';
+      var assignSuffix = ';';
+
+      // col1: p1/lhs 끝 위치 = prefixLen + p1.length + sep.length
+      // 함수줄과 대입줄의 col1이 같도록 maxCol1 계산
+      var col1s = parsed.map(function (g) {
+        if (g.p.type === 'func')
+          return prefixLen + g.p.p1.length + funcSep.length;
+        else
+          return prefixLen + g.p.lhs.length + assignSep.length;
+      });
+      var maxCol1 = Math.max.apply(null, col1s);
+
+      // col2: p2/rhs 끝 위치 = maxCol1 + p2.length + suffix.length
+      // suffix 길이가 다르므로 p2 + suffix 총 길이로 비교
+      var p2totals = parsed.map(function (g) {
+        if (g.p.type === 'func')
+          return g.p.p2.length + funcSuffix.length;
+        else
+          return g.p.rhs.length + assignSuffix.length;
+      });
+      var maxP2Total = Math.max.apply(null, p2totals);
+
+      // 각 줄 조합
+      parsed.forEach(function (g) {
+        var p = g.p;
+        if (p.type === 'func') {
+          // p1 뒤 패딩: maxCol1 - (prefixLen + p1.length + funcSep.length)
+          var p1pad = pad(maxCol1 - prefixLen - p.p1.length - funcSep.length);
+          // p2 뒤 패딩: maxP2Total - p2.length - funcSuffix.length
+          var p2pad = pad(maxP2Total - p.p2.length - funcSuffix.length);
+          g.code = p.name + '(' + S.openPad
+            + p.p1 + p1pad + funcSep
+            + p.p2 + p2pad + funcSuffix;
+        } else {
+          // p1(lhs) 뒤 패딩: maxCol1 - (prefixLen + lhs.length + assignSep.length)
+          var p1pad = pad(maxCol1 - prefixLen - p.lhs.length - assignSep.length);
+          // p2(rhs) 뒤 패딩: maxP2Total - rhs.length - assignSuffix.length
+          var p2pad = pad(maxP2Total - p.rhs.length - assignSuffix.length);
+          var semi = p.semi ? assignSuffix : '';
+          g.code = pad(prefixLen) + p.lhs + p1pad + assignSep + p.rhs + p2pad + semi;
+        }
+      });
+
+      // 주석 열 맞춤
+      var hasCmt = group.some(function (g) { return g.cmt; });
+      if (hasCmt) {
+        var maxLen = Math.max.apply(null, group.filter(function (g) { return !g.empty; }).map(function (g) {
+          return (g.code || '').length;
+        }));
+        group.forEach(function (g) { if (g.cmt) g.cmtCol = maxLen; });
+      }
+    }
+
+    function runFormat() {
+      var src = document.getElementById('inputCode').value;
+      if (!src.trim()) return;
+      if (!S.cmtPre && S.cmtPre !== 0) { showStatus('스타일 예시를 먼저 입력하세요.', false); return; }
+
+      var lines = src.split('\n').map(function (raw) {
+        var t = raw.trim();
+        if (!t) return { empty: true };
+        var sc = splitComment(t);
+        return { empty: false, p: parseLine(sc.code), cmt: sc.cmt, code: '' };
+      });
+
+      // 그룹별 처리
+      var i = 0;
+      while (i < lines.length) {
+        if (lines[i].empty) { i++; continue; }
+        var j = i;
+        while (j < lines.length && !lines[j].empty) j++;
+        buildGroup(lines.slice(i, j));
+        i = j;
+      }
+
+      var out = lines.map(function (g) {
+        if (g.empty) return '';
+        var code = g.code || (g.p && g.p.code) || '';
+        if (!g.cmt) return code;
+        var col = g.cmtCol !== undefined ? g.cmtCol : code.length;
+        var b = pad(S.cmtPre);
+        var a = pad(S.cmtPost);
+        var body = g.cmt.slice(2).replace(/^\s+/, '');
+        return code + pad(Math.max(0, col - code.length)) + b + '//' + a + body;
+      });
+
+      document.getElementById('outputCode').value = out.join('\n');
+      showStatus('완료!', true);
+    }
+
+    function copyOut() {
+      var el = document.getElementById('outputCode');
+      el.select();
+      document.execCommand('copy');
+      showStatus('복사됨!', true);
+    }
+
+    function showStatus(msg, ok) {
+      var s = document.getElementById('status');
+      s.textContent = msg;
+      s.style.color = ok ? 'green' : 'red';
+      setTimeout(function () { s.textContent = ''; }, 2000);
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.ctrlKey && e.shiftKey && e.key === 'F') { e.preventDefault(); runFormat(); }
+      if (e.ctrlKey && e.shiftKey && e.key === 'C') { e.preventDefault(); copyOut(); }
+    });
+  </script>
+</body>
+
+</html>
