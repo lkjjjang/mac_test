@@ -10,19 +10,19 @@
   <h3>코드 포매터</h3>
   <p>스타일 예시:</p>
   <textarea id="styleInput" rows="2" cols="80" oninput="learnStyle()"
-    placeholder="예시) STRNCPY(OUTPUT->cc, context->cc); // 주석"></textarea>
+    placeholder="예시) STRNCPY(OUTPUT->cc, context->cc); // 주석">STRNCPY(OUTPUT->cc, context->cc); // 주석</textarea>
   <br><br>
   <table>
     <tr>
-      <td>입력 코드<br><textarea id="inputCode" rows="20" cols="60" placeholder="코드 붙여넣기..."></textarea></td>
+      <td>입력 코드<br><textarea id="inputCode" rows="40" cols="100" placeholder="코드 붙여넣기..."></textarea></td>
       <td>&nbsp;&nbsp;</td>
-      <td>출력 코드<br><textarea id="outputCode" rows="20" cols="60" readonly></textarea></td>
+      <td>출력 코드<br><textarea id="outputCode" rows="40" cols="100" readonly></textarea></td>
     </tr>
   </table>
   <br>
-  <button onclick="runFormat()">포맷팅 실행 (Ctrl+Shift+F)</button>
+  <button onclick="runFormat()">포맷팅 실행 (Ctrl+Alt+F)</button>
   &nbsp;
-  <button onclick="copyOut()">복사 (Ctrl+Shift+C)</button>
+  <button onclick="copyOut()">복사 (Ctrl+Alt+C)</button>
   &nbsp;
   <span id="status"></span>
 
@@ -283,8 +283,8 @@
     }
 
     document.addEventListener('keydown', function (e) {
-      if (e.ctrlKey && e.shiftKey && e.key === 'F') { e.preventDefault(); runFormat(); }
-      if (e.ctrlKey && e.shiftKey && e.key === 'C') { e.preventDefault(); copyOut(); }
+      if (e.ctrlKey && e.altKey && e.keyCode === 70) { e.preventDefault(); runFormat(); }
+      if (e.ctrlKey && e.altKey && e.keyCode === 67) { e.preventDefault(); copyOut(); }
     });
   </script>
 </body>
